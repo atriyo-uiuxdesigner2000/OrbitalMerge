@@ -38,6 +38,8 @@ export default function App() {
   const [nextTier, setNextTier] = useState<number>(() => pickRandomSpawnTier());
   const [isMuted, setIsMuted] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
+  const [hasDroppedOrb, setHasDroppedOrb] = useState(false);
+  const [confirmRestart, setConfirmRestart] = useState(false);
   const [gameKey, setGameKey] = useState(0);
   const [combo, setCombo] = useState<ComboBanner | null>(null);
   const [copied, setCopied] = useState(false);
@@ -46,6 +48,7 @@ export default function App() {
   const highScoreRef = useRef(highScore);
   const comboTimerRef = useRef<number | null>(null);
   const copiedTimerRef = useRef<number | null>(null);
+  const confirmRestartTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
@@ -54,6 +57,9 @@ export default function App() {
       }
       if (copiedTimerRef.current !== null) {
         window.clearTimeout(copiedTimerRef.current);
+      }
+      if (confirmRestartTimerRef.current !== null) {
+        window.clearTimeout(confirmRestartTimerRef.current);
       }
     };
   }, []);
@@ -81,15 +87,26 @@ export default function App() {
     }, 1200);
   }, []);
 
+  const cancelRestartConfirm = useCallback(() => {
+    if (confirmRestartTimerRef.current !== null) {
+      window.clearTimeout(confirmRestartTimerRef.current);
+      confirmRestartTimerRef.current = null;
+    }
+    setConfirmRestart(false);
+  }, []);
+
   const handleSphereDropped = useCallback(() => {
+    setHasDroppedOrb(true);
+    cancelRestartConfirm();
     setCurrentTier(nextTier);
     setNextTier(pickRandomSpawnTier());
-  }, [nextTier]);
+  }, [nextTier, cancelRestartConfirm]);
 
   const handleGameOver = useCallback(() => {
     setIsGameOver(true);
     setCombo(null);
-  }, []);
+    cancelRestartConfirm();
+  }, [cancelRestartConfirm]);
 
   const handleToggleMute = useCallback(() => {
     setIsMuted((prev) => {
@@ -138,7 +155,7 @@ export default function App() {
     }, 2000);
   }, [score]);
 
-  const handleRestart = useCallback(() => {
+  const performRestart = useCallback(() => {
     if (comboTimerRef.current !== null) {
       window.clearTimeout(comboTimerRef.current);
       comboTimerRef.current = null;
@@ -147,15 +164,41 @@ export default function App() {
       window.clearTimeout(copiedTimerRef.current);
       copiedTimerRef.current = null;
     }
+    cancelRestartConfirm();
     setCombo(null);
     setCopied(false);
+    setHasDroppedOrb(false);
     scoreRef.current = 0;
     setScore(0);
     setCurrentTier(pickRandomSpawnTier());
     setNextTier(pickRandomSpawnTier());
     setIsGameOver(false);
     setGameKey((prev) => prev + 1);
-  }, []);
+  }, [cancelRestartConfirm]);
+
+  const handleRestartClick = useCallback(() => {
+    // Immediate restart if game is already over or board is completely empty
+    if (isGameOver || (!hasDroppedOrb && score === 0)) {
+      performRestart();
+      return;
+    }
+
+    // Second tap within 3 seconds confirms restart
+    if (confirmRestart) {
+      performRestart();
+      return;
+    }
+
+    // First tap enters 3-second inline confirmation state
+    setConfirmRestart(true);
+    if (confirmRestartTimerRef.current !== null) {
+      window.clearTimeout(confirmRestartTimerRef.current);
+    }
+    confirmRestartTimerRef.current = window.setTimeout(() => {
+      setConfirmRestart(false);
+      confirmRestartTimerRef.current = null;
+    }, 3000);
+  }, [isGameOver, hasDroppedOrb, score, confirmRestart, performRestart]);
 
   const nextSpec = SPHERE_TIERS[nextTier];
 
@@ -163,9 +206,9 @@ export default function App() {
     <main className="relative min-h-dvh w-full bg-[radial-gradient(circle_at_50%_18%,#FAF8F4_0%,#F4F0E7_65%,#ECE6DA_100%)] flex flex-col items-center justify-center px-3 py-3 sm:py-6">
       <div className="flex flex-col items-center w-[min(calc(100vw-1.5rem),calc((100dvh-9.5rem)*380/540),420px)]">
         {/* Minimal Header Above Box */}
-        <header className="w-full flex items-center justify-between gap-3 pb-3 px-1">
+        <header className="w-full flex items-center justify-between gap-2 pb-3 px-1">
           {/* Score & Best Readout */}
-          <div className="flex items-baseline gap-2.5 min-w-0">
+          <div className="flex items-baseline gap-1.5 sm:gap-2 min-w-0">
             <div className="flex items-baseline gap-1 whitespace-nowrap">
               <span className="text-sm font-medium text-[#6B675E]">
                 Score:
@@ -188,9 +231,9 @@ export default function App() {
           </div>
 
           {/* Top-Right Corner: Unobtrusive Next Preview & Controls */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <div
-              className="flex items-center gap-1.5 pr-1"
+              className="flex items-center gap-1 sm:gap-1.5 pr-0.5"
               aria-label={`Next orb: ${nextSpec.name}`}
             >
               <span className="text-xs font-medium text-[#6B675E] whitespace-nowrap">
@@ -223,7 +266,7 @@ export default function App() {
                 onClick={handleToggleMute}
                 aria-label={isMuted ? 'Unmute sound' : 'Mute sound'}
                 title={isMuted ? 'Unmute sound' : 'Mute sound'}
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-[#56524A] hover:text-[#1F1E1B] hover:bg-[#1F1E1B]/[0.05] active:scale-95 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1E1B]/30 cursor-pointer"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-[#56524A] hover:text-[#1F1E1B] hover:bg-[#1F1E1B]/[0.05] active:scale-95 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1E1B]/30 cursor-pointer shrink-0"
               >
                 {isMuted ? (
                   <VolumeX className="w-[18px] h-[18px]" strokeWidth={1.85} />
@@ -234,12 +277,24 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={handleRestart}
-                aria-label="Restart game"
-                title="Restart game"
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-[#56524A] hover:text-[#1F1E1B] hover:bg-[#1F1E1B]/[0.05] active:scale-95 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1E1B]/30 cursor-pointer"
+                onClick={handleRestartClick}
+                aria-label={confirmRestart ? 'Confirm restart game' : 'Restart game'}
+                title={confirmRestart ? 'Tap again to restart' : 'Restart game'}
+                className={`h-9 sm:h-10 flex items-center justify-center gap-1.5 transition-all duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 cursor-pointer whitespace-nowrap shrink-0 active:scale-95 ${
+                  confirmRestart
+                    ? 'px-2.5 rounded-full bg-[#DF6252]/12 border border-[#DF6252]/30 text-[#B84335] hover:bg-[#DF6252]/18 focus-visible:ring-[#DF6252]/40'
+                    : 'w-9 sm:w-10 rounded-xl border border-transparent text-[#56524A] hover:text-[#1F1E1B] hover:bg-[#1F1E1B]/[0.05] focus-visible:ring-[#1F1E1B]/30'
+                }`}
               >
-                <RotateCcw className="w-[18px] h-[18px]" strokeWidth={1.85} />
+                <RotateCcw
+                  className={confirmRestart ? 'w-3.5 h-3.5 shrink-0' : 'w-[18px] h-[18px] shrink-0'}
+                  strokeWidth={confirmRestart ? 2 : 1.85}
+                />
+                {confirmRestart && (
+                  <span className="text-xs font-semibold leading-none tracking-tight">
+                    Sure?
+                  </span>
+                )}
               </button>
             </div>
           </div>
@@ -263,6 +318,7 @@ export default function App() {
             onScoreAdd={handleScoreAdd}
             onCombo={handleCombo}
             onSphereDropped={handleSphereDropped}
+            onCanvasInteract={cancelRestartConfirm}
             onGameOver={handleGameOver}
           />
 
@@ -300,7 +356,7 @@ export default function App() {
                 <div className="mt-6 flex flex-col gap-2.5">
                   <button
                     type="button"
-                    onClick={handleRestart}
+                    onClick={performRestart}
                     className="w-full px-6 py-2.5 rounded-xl bg-[#1F1E1B] text-[#FAF8F4] text-sm font-medium hover:bg-[#34322D] active:scale-[0.98] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1E1B]/40 cursor-pointer whitespace-nowrap"
                   >
                     Play Again

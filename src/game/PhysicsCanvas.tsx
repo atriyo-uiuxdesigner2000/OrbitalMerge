@@ -58,6 +58,7 @@ interface PhysicsCanvasProps {
   onScoreAdd: (points: number) => void;
   onCombo: (comboCount: number, bonusPoints: number) => void;
   onSphereDropped: () => void;
+  onCanvasInteract?: () => void;
   onGameOver: () => void;
 }
 
@@ -68,6 +69,7 @@ export const PhysicsCanvas: React.FC<PhysicsCanvasProps> = ({
   onScoreAdd,
   onCombo,
   onSphereDropped,
+  onCanvasInteract,
   onGameOver,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -78,6 +80,7 @@ export const PhysicsCanvas: React.FC<PhysicsCanvasProps> = ({
   const onScoreAddRef = useRef(onScoreAdd);
   const onComboRef = useRef(onCombo);
   const onSphereDroppedRef = useRef(onSphereDropped);
+  const onCanvasInteractRef = useRef(onCanvasInteract);
   const onGameOverRef = useRef(onGameOver);
 
   currentTierRef.current = currentTier;
@@ -85,6 +88,7 @@ export const PhysicsCanvas: React.FC<PhysicsCanvasProps> = ({
   onScoreAddRef.current = onScoreAdd;
   onComboRef.current = onCombo;
   onSphereDroppedRef.current = onSphereDropped;
+  onCanvasInteractRef.current = onCanvasInteract;
   onGameOverRef.current = onGameOver;
 
   // Mutable simulation state
@@ -144,6 +148,7 @@ export const PhysicsCanvas: React.FC<PhysicsCanvasProps> = ({
 
   const dropCurrentSphere = () => {
     if (isGameOverRef.current || !engineRef.current) return;
+    onCanvasInteractRef.current?.();
     const now = performance.now();
     if (now - lastDropAtRef.current < DROP_COOLDOWN_MS) return;
 
@@ -891,6 +896,7 @@ export const PhysicsCanvas: React.FC<PhysicsCanvasProps> = ({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (isGameOverRef.current) return;
+    onCanvasInteractRef.current?.();
     if (activePointerIdRef.current !== null) return;
     activePointerIdRef.current = e.pointerId;
     isPointerActiveRef.current = true;
