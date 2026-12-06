@@ -239,9 +239,9 @@ export const PhysicsCanvas: React.FC<PhysicsCanvasProps> = ({
 
     Matter.Events.on(engine, 'collisionStart', handleCollisionStart);
 
-    // High-DPI canvas sizing
+    // High-DPI canvas sizing (cap DPR at 2 so iOS Safari CoreText renders large emojis reliably)
     const syncCanvasResolution = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = WORLD_WIDTH * dpr;
       canvas.height = WORLD_HEIGHT * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -472,11 +472,13 @@ export const PhysicsCanvas: React.FC<PhysicsCanvasProps> = ({
       ctx.fill();
       ctx.restore();
 
-      // Centered fruit emoji (scaled proportionally to fill the circle nicely)
-      const emojiSize = Math.max(19, Math.round(r * 1.32));
-      ctx.font = `${emojiSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      // Centered fruit emoji drawn directly on top of the orb (Safari-safe state reset)
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#000000';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+      const emojiSize = Math.max(18, Math.round(r * 1.15));
+      ctx.font = `${emojiSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
       ctx.fillText(spec.emoji, 0, Math.max(1, r * 0.04));
 
       ctx.restore();
