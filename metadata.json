@@ -1,0 +1,6 @@
+{
+  "name": "Orbital Merge",
+  "description": "A calm, minimalist 2D physics merge web game powered by Matter.js.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
